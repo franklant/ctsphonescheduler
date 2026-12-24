@@ -316,7 +316,7 @@ function submitNewEntry() {
         const ENTRY_INFO = $(TABLE_ROWS[i]).children()
 
         // check any of the entry names match the new name to be entered
-        if ($(ENTRY_INFO[0]).text() === newName) {
+        if ($(ENTRY_INFO[0]).text().toLowerCase() === newName.toLowerCase()) {
             showError(`${newName} has already signed in.`, "green")
             NEW_ENTRY_NAME.val("")
             return
