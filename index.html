@@ -8,6 +8,8 @@
 </head>
 <body>
 <!--Page is now running...-->
+    <!-- Removal Confirmation Modal -->
+
     <div id="nav">
         <p style="display: inline-block; margin-right: 5px;">CTS PHONE SCHEDULER</p>
 <!--        <a href="">Home</a>-->
@@ -28,6 +30,13 @@
             <p id="error"></p>
         </fieldset>
     </div>
+
+    <dialog id="confirm-removal-dialog">
+        <p>Are you sure you want to remove this entry?</p>
+        <button commandfor="confirm-removal-dialog" command="close" onclick="removalConfirmed()">Remove</button>
+        <button commandfor="confirm-removal-dialog" command="close">Cancel</button>
+    </dialog>
+
     <div id="content">
         <table id="schedule-table">
             <tr>
