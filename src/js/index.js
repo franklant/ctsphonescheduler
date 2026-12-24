@@ -1,3 +1,5 @@
+import { hello } from "./test.js"
+
 const NEW_ENTRY_FORM = $("#new-entry")
 
 const NEW_ENTRY_NAME = $("#new-entry-name")
@@ -7,8 +9,12 @@ const ERROR_ELEMENT = $("#error")
 
 const SCHEDULE_TABLE = $("#schedule-table")
 
+const CONFIRM_DIALOG = $("confirm-removal-dialog")
+
 let BUTTON_TO_REMOVE = null
 let TIMER_ID_TO_REMOVE = null
+
+hello()
 
 // TODO: figure out how to save information
 // before the window is closed, each entries information into local storage or MongoDB.
@@ -20,7 +26,7 @@ let TIMER_ID_TO_REMOVE = null
  * A timer for each entry on the Schedule Table that keeps track of how long it's existed in the table.
  * If the timer reaches 2 hours, it will stop. Signaling the end of the users time on the phones.
  */
-class ElapsedTime {
+class EntryTimer {
     // the date object used to manipulate and show elapsed time
     _dateObject = null;
 
@@ -211,11 +217,11 @@ function removalConfirmed() {
  * Marks the given button element and entry timer for removal.
  * The confirm modal dictates wether or not the entry is actually removed.
  * @param {HTMLElement} btnElement ID of the entry's button element.
- * @param {Number} elapsedTimerId ID of the entry's timer.
+ * @param {Number} entryTimerId ID of the entry's timer.
  */
-function removeEntry(btnElement, elapsedTimerId) {
+function removeEntry(btnElement, entryTimerId) {
     BUTTON_TO_REMOVE = btnElement;
-    TIMER_ID_TO_REMOVE = elapsedTimerId;
+    TIMER_ID_TO_REMOVE = entryTimerId;
 }
 
 /**
@@ -223,16 +229,10 @@ function removeEntry(btnElement, elapsedTimerId) {
  * @param {String} name Name belonging to the entry.
  * @param {String} timeIn The time the entry was created.
  * @param {String} timeOut The time 2 hours from when the entry was created.
- * @param {ElapsedTime} elapsedTimer The entry timer belonging to the specific entry created.
  * @returns A table row for the schedule table.
  */
 function tableEntry(name, timeIn, timeOut) {
     let idName = removeWhitespace(name)
-
-    // Create a timer for the entry.
-    let entryTimer = new ElapsedTime(idName)
-    entryTimer.startTimer()
-
     return `
         <tr>
             <td id="name">${name}</td>
@@ -241,7 +241,7 @@ function tableEntry(name, timeIn, timeOut) {
             <td id="${idName}-timeElapsed">00:00:00</td>
             <td id="${idName}-btn">
                 <!-- Allows the confirm modal to appear once the remove button is pressed. -->
-                <button id="${idName}-btn" command="show-modal" commandfor="confirm-removal-dialog" onclick="removeEntry(this, ${entryTimer._intervalId})">Remove</button>
+                <button id="${idName}-btn" command="show-modal" commandfor="confirm-removal-dialog">Remove</button>
             </td>
         </tr>
     `
@@ -325,6 +325,11 @@ function submitNewEntry() {
         /// TODO: LOOSER CHECK TO ALLOW SAME PERSON TO SIGN IN ONLY IF THEY ARE NOT IN A ROTATION
     }
 
+    // create a timer for the entry
+    let idName = removeWhitespace(newName)
+    let entryTimer = new EntryTimer(idName)
+    entryTimer.startTimer()
+
     // add the entry to the schedule table
     SCHEDULE_TABLE.append(
         tableEntry(
@@ -333,6 +338,13 @@ function submitNewEntry() {
             newTimeOut.time
         )
     )
+
+    // add a click listener to remove the entry
+    let entryRemoveBtn = $(`#${idName}-btn`)
+    entryRemoveBtn.on("click", () => {
+        console.log("Hello: ", entryRemoveBtn)
+        removeEntry(entryRemoveBtn, entryTimer._intervalId)
+    })
 
     // clear fields
     NEW_ENTRY_NAME.val("")
@@ -356,6 +368,10 @@ $(document).ready(() => {
     NEW_ENTRY_FORM.submit((event) => {
         event.preventDefault()
         submitNewEntry()
+    })
+
+    CONFIRM_DIALOG.on("click", () => {
+        removalConfirmed()
     })
 
     SIGN_IN_BTN.on("click", () => {

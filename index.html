@@ -33,7 +33,7 @@
 
     <dialog id="confirm-removal-dialog">
         <p>Are you sure you want to remove this entry?</p>
-        <button commandfor="confirm-removal-dialog" command="close" onclick="removalConfirmed()">Remove</button>
+        <button commandfor="confirm-removal-dialog" command="close">Remove</button>
         <button commandfor="confirm-removal-dialog" command="close">Cancel</button>
     </dialog>
 
@@ -48,6 +48,7 @@
             </tr>
         </table>
     </div>
-    <script src="./src/js/index.js"></script>
+    <script type="module" src="./src/js/index.js"></script>
+    <script type="module" src="./src/js/test.js"></script>
 </body>
 </html>

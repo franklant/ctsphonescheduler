@@ -6,6 +6,9 @@ yarn-debug.log*
 yarn-error.log*
 lerna-debug.log*
 
+# Server file only used for testing
+app.js
+
 # Unneccessary Files
 .idea
 phone-scheduler-app.js
