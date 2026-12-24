@@ -7,8 +7,19 @@ const ERROR_ELEMENT = $("#error")
 
 const SCHEDULE_TABLE = $("#schedule-table")
 
+let BUTTON_TO_REMOVE = null
+let TIMER_ID_TO_REMOVE = null
+
 // TODO: figure out how to save information
-// TODO: fix error where whitespace can be submitted as an entry name. Needs letter or characters.
+// before the window is closed, each entries information into local storage or MongoDB.
+// Once the webpage is reloaded, check if a previous save exists, and pull all of that data.
+// Go back and parse the data, compare the current time to the entries 'time-out' and properly increment
+// the timer if it doesn't match.
+
+/**
+ * A timer for each entry on the Schedule Table that keeps track of how long it's existed in the table.
+ * If the timer reaches 2 hours, it will stop. Signaling the end of the users time on the phones.
+ */
 class ElapsedTime {
     // the date object used to manipulate and show elapsed time
     _dateObject = null;
@@ -25,6 +36,10 @@ class ElapsedTime {
     // the id of the dom element we'll use to display the elapsed time
     // _elapsedDomID = null;
 
+    /**
+     * Creates a timer for the specific entry given by 'name'.
+     * @param {*} name The name of the user to create an entry for.
+     */
     constructor(name) {
         this._dateObject = new Date()
         this._dateObject.setHours(0)
@@ -37,10 +52,16 @@ class ElapsedTime {
         // this._elapsedDomID = domID
     }
 
+    /**
+     * Show the current Date object as a time string.
+     */
     showTime() {
         if (this._dateObject) console.log(this._dateObject.toTimeString())
     }
 
+    /**
+     * Create an interval for this instance and start counting.
+     */
     startTimer() {
         this._intervalId = setInterval(
             () => {
@@ -78,13 +99,19 @@ class ElapsedTime {
         )
     }
 
+    /**
+     * Clears the interval belonging to this instance.
+     */
     endTimer() {
         clearInterval(this._intervalId)
     }
 }
 
 
-// returns the time and whether it's currently in the afternoon
+/**
+ * Returns the current time and wether it's in the afternoon.
+ * @returns An object containing the formatted 'time' and the current 'date'.
+ */
 function getCurrentTime() {
     let now = new Date()
     let hour = now.getHours()
@@ -119,12 +146,16 @@ function getCurrentTime() {
     }
 }
 
-
+/**
+ * Add two hours to the date object given.
+ * @param {Date} date The date object to increase by two hours.
+ * @returns An object with the formatted 'time' and the modified 'date' object.
+ */
 function add2HoursToTime(date) {
     // assuming the argument passed is a Date()
     const currentHour = date.getHours()
     date.setHours(currentHour + 2);     // adds 2 hours
-
+    let now = new Date();
     let hour = date.getHours()
     let min = date.getMinutes()
     let minString = String(min)
@@ -157,21 +188,50 @@ function add2HoursToTime(date) {
     }
 }
 
-// remove the entry from the table by stopping the timer and deleting it from the table
-function removeEntry(btnElement, elapsedTimerId) {
-    // stop the timer
-    clearInterval(elapsedTimerId)
-
-    // make sure the user would like to remove the entry
-    if (confirm("Are you sure?")) {
-        // <tr> <- <td> <- <button>
-        $(btnElement).parent().parent().remove()
+/**
+ * Removes the button element and entry timer marked for removal.
+ * @returns Returns when there is an error.
+ */
+function removalConfirmed() { 
+    if (BUTTON_TO_REMOVE === null || TIMER_ID_TO_REMOVE === null) { 
+        showError("Problem removing '" + $(BUTTON_TO_REMOVE).attr("id") + "'.");
+        return; 
     }
+
+    // stop timer and remove the entry
+    clearInterval(TIMER_ID_TO_REMOVE)
+    $(BUTTON_TO_REMOVE).parent().parent().remove()  // <tr> <- <td> <- <button>
+
+    BUTTON_TO_REMOVE = null;
+    TIMER_ID_TO_REMOVE = null;
 }
 
 
-function tableEntry(name, timeIn, timeOut, elapsedTimer) {
+/**
+ * Marks the given button element and entry timer for removal.
+ * The confirm modal dictates wether or not the entry is actually removed.
+ * @param {HTMLElement} btnElement ID of the entry's button element.
+ * @param {Number} elapsedTimerId ID of the entry's timer.
+ */
+function removeEntry(btnElement, elapsedTimerId) {
+    BUTTON_TO_REMOVE = btnElement;
+    TIMER_ID_TO_REMOVE = elapsedTimerId;
+}
+
+/**
+ * Creates a table entry for the schedule table and formats it to fit in the pages DOM.
+ * @param {String} name Name belonging to the entry.
+ * @param {String} timeIn The time the entry was created.
+ * @param {String} timeOut The time 2 hours from when the entry was created.
+ * @param {ElapsedTime} elapsedTimer The entry timer belonging to the specific entry created.
+ * @returns A table row for the schedule table.
+ */
+function tableEntry(name, timeIn, timeOut) {
     let idName = removeWhitespace(name)
+
+    // Create a timer for the entry.
+    let entryTimer = new ElapsedTime(idName)
+    entryTimer.startTimer()
 
     return `
         <tr>
@@ -180,13 +240,18 @@ function tableEntry(name, timeIn, timeOut, elapsedTimer) {
             <td id="timeOut">${timeOut}</td>
             <td id="${idName}-timeElapsed">00:00:00</td>
             <td id="${idName}-btn">
-                <button id="${idName}-btn" onclick="removeEntry(this, ${elapsedTimer._intervalId})">Remove</button>
+                <!-- Allows the confirm modal to appear once the remove button is pressed. -->
+                <button id="${idName}-btn" command="show-modal" commandfor="confirm-removal-dialog" onclick="removeEntry(this, ${entryTimer._intervalId})">Remove</button>
             </td>
         </tr>
     `
 }
 
-// shows the dom element as well as the error message in the specified color
+/**
+ * Shows the dom element and the error message in the specified color.
+ * @param {*} message The error message to show.
+ * @param {*} color The color of the error message.
+ */
 function showError(message, color) {
     ERROR_ELEMENT.show()
     ERROR_ELEMENT.css("color", color)
@@ -196,14 +261,19 @@ function showError(message, color) {
     CLEAR_ERROR_BTN.show()
 }
 
-// clear both the error and remove the hide error button
+/**
+ * Clears both the error and remove the hide error button.
+ */
 function clearError() {
     ERROR_ELEMENT.hide()
     CLEAR_ERROR_BTN.hide()
 }
 
-// remove whitespace from the name and replace it with a dash (-)
-// return that new string
+/**
+ * Removes whitespace from the name and replaces it with a dash (-)
+ * @param {*} name the name or text to remove whitespace from.
+ * @returns The reformatted string or an empty string, if an error occurred.
+ */
 function removeWhitespace(name) {
     let splitName = name.split(" ")
     let reformattedName = ""
@@ -238,9 +308,7 @@ function submitNewEntry() {
     }
 
     /// CHECK FOR DUPLICATE NAME FIRST ///
-
-    // first child is tbody regardless (sigh), next child is the actual rows
-    const TABLE_ROWS = SCHEDULE_TABLE.children()
+    const TABLE_ROWS = SCHEDULE_TABLE.children()    // first child is tbody regardless (sigh), next child is the actual rows
     const NUM_ENTRIES = TABLE_ROWS.length
 
     // start at one to skip the header/tbody element
@@ -254,26 +322,15 @@ function submitNewEntry() {
             return
         }
 
-        /// LOOSER CHECK TO ALLOW SAME PERSON TO SIGN IN ONLY IF THEY ARE NOT IN A ROTATION
-        // not tested...
-        // check any of the entry names match the new name to be entered
-        // check if the elapsed time is not equal to 2 hours
-        // if ($(ENTRY_INFO[0]).text() === newName && $(ENTRY_INFO[3]).text() !== "02:00:00") {
-        //     alert(`[ERROR] ${newName} is already in the current rotation.`)
-        //     return
-        // }
+        /// TODO: LOOSER CHECK TO ALLOW SAME PERSON TO SIGN IN ONLY IF THEY ARE NOT IN A ROTATION
     }
 
-    let idName = removeWhitespace(newName)
-    let eT = new ElapsedTime(idName)
-    eT.startTimer()
-
+    // add the entry to the schedule table
     SCHEDULE_TABLE.append(
         tableEntry(
             newName,
             newTimeIn.time,
-            newTimeOut.time,
-            eT
+            newTimeOut.time
         )
     )
 
@@ -284,6 +341,11 @@ function submitNewEntry() {
 
 // TODO: now how can we get the elapsed time to show up (uniquely) for each entry????
 // we found the answer. great work man.
+
+$(window).on("beforeunload", (event) => {
+    event.preventDefault()
+    event.returnValue = true
+})
 
 $(document).ready(() => {
     ERROR_ELEMENT.hide()
